@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Elder Futhark Transliterator</title>
+<style>
+  :root {
+    /* cool slate stone ground, aged-gold gilding — a carved, gilded inscription */
+    --bg: #14161b; --panel: #1c1f27; --edge: #2c313c;
+    --ink: #e9eaef; --muted: #949cab; --accent: #cbad6a; --accent-dim: #5f5731;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  :root[data-theme="dark"] {
+    --bg: #14161b; --panel: #1c1f27; --edge: #2c313c;
+    --ink: #e9eaef; --muted: #949cab; --accent: #cbad6a; --accent-dim: #5f5731;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      /* cool stone-parchment, deliberately off the cream cliché toward grey */
+      --bg: #ece9e1; --panel: #f7f5ef; --edge: #d8d3c6;
+      --ink: #22242b; --muted: #6a7180; --accent: #8a6a24; --accent-dim: #c7b483;
+    }
+  }
+  :root[data-theme="light"] {
+    --bg: #ece9e1; --panel: #f7f5ef; --edge: #d8d3c6;
+    --ink: #22242b; --muted: #6a7180; --accent: #8a6a24; --accent-dim: #c7b483;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; background: var(--bg); color: var(--ink);
+    font-family: var(--sans);
+    display: flex; align-items: flex-start; justify-content: center; padding: 6vh 1rem 4vh;
+  }
+  .wrap { width: 100%; max-width: 620px; }
+  h1 {
+    font-family: var(--serif); font-weight: 600; font-size: clamp(1.7rem, 5vw, 2.3rem);
+    margin: 0 0 .5rem; letter-spacing: .01em; text-wrap: balance;
+  }
+  h1 .mark { color: var(--accent); }
+  .sub { color: var(--muted); margin: 0 0 1.75rem; font-size: .96rem; line-height: 1.6; max-width: 52ch; }
+  .sub code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: .88em; color: var(--ink); }
+  .card {
+    background: var(--panel); border: 1px solid var(--edge); border-radius: 14px;
+    padding: 1.25rem; margin-bottom: 1rem;
+  }
+  label { display: block; font-size: .72rem; color: var(--muted); margin-bottom: .55rem;
+    text-transform: uppercase; letter-spacing: .12em; font-weight: 600; }
+  input {
+    width: 100%; font-family: var(--serif); font-size: 1.35rem; padding: .65rem .85rem;
+    border-radius: 10px; border: 1px solid var(--edge); background: var(--bg); color: var(--ink);
+  }
+  input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+  .runes {
+    font-size: clamp(2rem, 9vw, 3rem); line-height: 1.4; word-break: break-word; min-height: 1.4em;
+    color: var(--accent); letter-spacing: .08em;
+  }
+  .legend { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: 1.1rem; }
+  .chip {
+    display: inline-flex; align-items: baseline; gap: .4rem; padding: .3rem .65rem;
+    border: 1px solid var(--edge); border-radius: 999px; font-size: .82rem; color: var(--muted);
+  }
+  .chip b { color: var(--accent); font-size: 1.15rem; font-weight: 400; }
+  .examples { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .75rem; }
+  .examples button {
+    background: transparent; border: 1px dashed var(--accent-dim); color: var(--ink);
+    padding: .32rem .7rem; border-radius: 999px; cursor: pointer; font-size: .85rem; font-family: var(--sans);
+  }
+  .examples button:hover { border-style: solid; border-color: var(--accent); }
+  .examples button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  footer { color: var(--muted); font-size: .8rem; margin-top: 1.75rem; line-height: 1.6; max-width: 54ch; }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Elder Futhark <span class="mark">Transliterator</span></h1>
+    <p class="sub">
+      Renders English in runes <em>by sound, not by letter</em>. A naive letter-swap
+      reads as gibberish to anyone who knows the script &mdash; English spelling lies
+      about its sounds. This applies the orthographic rules that matter (digraphs,
+      soft/hard <code>c</code>, silent <code>e</code>, doubled letters) before mapping to runes.
+    </p>
+
+    <div class="card">
+      <label for="in">Type anything</label>
+      <input id="in" type="text" value="Microsoft" autocomplete="off" spellcheck="false" autofocus>
+      <div class="examples" id="examples"></div>
+    </div>
+
+    <div class="card">
+      <label>Runes</label>
+      <div class="runes" id="out"></div>
+      <div class="legend" id="legend"></div>
+    </div>
+
+    <footer>
+      Rules-based orthographic-phonetic (deterministic, not full IPA) &mdash; truly
+      irregular names would need a pronunciation dictionary. Elder Futhark: 24 runes,
+      Common-Germanic values.
+    </footer>
+  </div>
+
+<script>
+"use strict";
+const RUNES = {
+  "th":"ᚦ","ng":"ᛜ","sh":"ᛊ","ph":"ᚠ","ck":"ᚲ","ch":"ᚲ","wh":"ᚹ","qu":"ᚲᚹ","x":"ᚲᛊ",
+  "f":"ᚠ","v":"ᚠ","u":"ᚢ","a":"ᚨ","r":"ᚱ","k":"ᚲ","c":"ᚲ","g":"ᚷ","w":"ᚹ","h":"ᚺ",
+  "n":"ᚾ","i":"ᛁ","j":"ᛃ","y":"ᛁ","p":"ᛈ","z":"ᛉ","s":"ᛊ","t":"ᛏ","b":"ᛒ","e":"ᛖ",
+  "m":"ᛗ","l":"ᛚ","o":"ᛟ","d":"ᛞ"
+};
+const RUNE_NAMES = {
+  "ᚠ":"fehu","ᚢ":"uruz","ᚦ":"thurisaz","ᚨ":"ansuz","ᚱ":"raidho","ᚲ":"kaunan","ᚷ":"gebo",
+  "ᚹ":"wunjo","ᚺ":"hagalaz","ᚾ":"naudiz","ᛁ":"isaz","ᛃ":"jera","ᛈ":"perthro","ᛉ":"algiz",
+  "ᛊ":"sowilo","ᛏ":"tiwaz","ᛒ":"berkanan","ᛖ":"ehwaz","ᛗ":"mannaz","ᛚ":"laguz",
+  "ᛜ":"ingwaz","ᛟ":"othala","ᛞ":"dagaz"
+};
+const VOWELS = new Set("aeiouy");
+const DIGRAPHS = new Set(["th","ng","sh","ph","ck","ch","wh","qu"]);   // 'x' handled as single
+const softC = (w, i) => i + 1 < w.length && "eiy".includes(w[i + 1]);
+
+function transliterateWord(word) {
+  const w = word.toLowerCase().replace(/(.)\1+/g, "$1");   // collapse doubled letters
+  const silentE = w.length > 3 && w.endsWith("e") && !VOWELS.has(w[w.length - 2]);
+  const out = [];
+  const n = w.length;
+  for (let i = 0; i < n; ) {
+    if (silentE && i === n - 1) break;                     // drop the silent trailing 'e'
+    const pair = w.slice(i, i + 2);
+    if (DIGRAPHS.has(pair)) { out.push(RUNES[pair]); i += 2; continue; }
+    const ch = w[i];
+    if (ch === "c" && softC(w, i)) out.push(RUNES["s"]);   // soft c -> s
+    else if (ch === "y" && i > 0 && !VOWELS.has(w[i - 1]) && (i + 1 >= n || !VOWELS.has(w[i + 1])))
+      out.push(RUNES["i"]);                                // y as vowel
+    else if (RUNES[ch] !== undefined) out.push(RUNES[ch]);
+    else out.push(ch);                                     // digits / unknown pass through
+    i += 1;
+  }
+  return out.join("");
+}
+const transliterate = (text) => (text || "").replace(/[A-Za-z]+/g, transliterateWord);
+
+const input = document.getElementById("in");
+const out = document.getElementById("out");
+const legend = document.getElementById("legend");
+function render() {
+  const runes = transliterate(input.value);
+  out.textContent = runes;
+  legend.innerHTML = "";
+  const seen = [];
+  for (const r of runes) {
+    if (RUNE_NAMES[r] && !seen.includes(r)) {
+      seen.push(r);
+      const chip = document.createElement("span");
+      chip.className = "chip";
+      chip.innerHTML = "<b>" + r + "</b> " + RUNE_NAMES[r];
+      legend.appendChild(chip);
+    }
+  }
+}
+input.addEventListener("input", render);
+const EXAMPLES = ["Microsoft", "philosophy", "quick", "voice", "singing", "knight", "cheese"];
+const exWrap = document.getElementById("examples");
+for (const ex of EXAMPLES) {
+  const b = document.createElement("button");
+  b.textContent = ex;
+  b.onclick = () => { input.value = ex; render(); input.focus(); };
+  exWrap.appendChild(b);
+}
+render();
+</script>
+</body>
+</html>

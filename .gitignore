@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+.DS_Store
+
+# content-only fragment used only to publish/update the claude.ai Artifact demo;
+# the full-document GitHub Pages demo is index.html
+artifact_demo.html
